@@ -1,0 +1,21 @@
+# Backend
+**/target/
+*.class
+*.log
+
+# Frontend
+**/node_modules/
+**/dist/
+
+# IntelliJ
+.idea/
+*.iml
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# OS
+.DS_Store
+Thumbs.db
