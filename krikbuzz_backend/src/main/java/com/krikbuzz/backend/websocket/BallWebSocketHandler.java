@@ -1,118 +1,185 @@
 package com.krikbuzz.backend.websocket;
 
-import com.krikbuzz.backend.ball.BallDelivery;
-import com.krikbuzz.backend.ball.BallRepository;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
-import org.springframework.stereotype.Component;
-import org.springframework.web.socket.CloseStatus;
-import org.springframework.web.socket.TextMessage;
-import org.springframework.web.socket.WebSocketSession;
-import org.springframework.web.socket.handler.TextWebSocketHandler;
+import com.krikbuzz.backend.entity.BallDelivery;
+import com.krikbuzz.backend.repository.BallRepository;
 import tools.jackson.databind.ObjectMapper;
+
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+
+import org.springframework.stereotype.Component;
+import org.springframework.web.socket.*;
+import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorator;
+import org.springframework.web.socket.handler.TextWebSocketHandler;
+import org.springframework.web.util.UriComponentsBuilder;
 
 @Component
 public class BallWebSocketHandler extends TextWebSocketHandler {
 
+    private static final String LAST_SEQ = "lastSeq";
+
     private final BallRepository balls;
     private final ObjectMapper mapper;
-    private final Map<String, Set<WebSocketSession>> sessions = new ConcurrentHashMap<>();
-    private final Map<String, Object> locks = new ConcurrentHashMap<>();
 
-    public BallWebSocketHandler(BallRepository b, ObjectMapper m) {
-        balls = b;
-        mapper = m;
+    private final Map<String, Map<String, WebSocketSession>> rooms =
+            new ConcurrentHashMap<>();
+
+    public BallWebSocketHandler(BallRepository balls, ObjectMapper mapper) {
+        this.balls = balls;
+        this.mapper = mapper;
     }
 
     @Override
-    public void afterConnectionEstablished(WebSocketSession s) throws Exception {
-        String matchId = query(s, "matchId", "demo");
-        long since = Long.parseLong(query(s, "since", "0"));
-        Object lock = locks.computeIfAbsent(matchId, k -> new Object());
+    public synchronized void afterConnectionEstablished(WebSocketSession raw) {
+        try {
+            var query = UriComponentsBuilder.fromUri(raw.getUri())
+                    .build()
+                    .getQueryParams();
 
-        synchronized (lock) {
-            sessions.computeIfAbsent(matchId, k -> ConcurrentHashMap.newKeySet()).add(s);
-            long high = balls.findTopByMatchIdOrderBySeqDesc(matchId)
-                    .map(BallDelivery::getSeq)
-                    .orElse(0L);
-            List<BallDelivery> missed = balls
-                    .findByMatchIdAndSeqGreaterThanAndSeqLessThanEqualOrderBySeqAsc(matchId, since, high);
-            for (BallDelivery b : missed) {
-                send(s, Map.of("type", "ball", "ball", BallView.of(b)));
-            }
-        }
-    }
+            String matchId = Optional.ofNullable(query.getFirst("matchId"))
+                    .filter(v -> !v.isBlank())
+                    .orElse("demo");
 
-    public void broadcast(BallDelivery b) {
-        Object lock = locks.computeIfAbsent(b.getMatchId(), k -> new Object());
-
-        synchronized (lock) {
-            for (WebSocketSession s : sessions.getOrDefault(b.getMatchId(), Set.of())) {
-                if (s.isOpen()) {
-                    try {
-                        send(s, Map.of("type", "ball", "ball", BallView.of(b)));
-                    } catch (Exception ignored) {
-                    }
-                }
-            }
-        }
-    }
-
-    @Override
-    public void afterConnectionClosed(WebSocketSession s, CloseStatus status) {
-        sessions.values().forEach(set -> set.remove(s));
-    }
-
-    private void send(WebSocketSession s, Object value) throws Exception {
-        s.sendMessage(new TextMessage(mapper.writeValueAsString(value)));
-    }
-
-    private String query(WebSocketSession s, String key, String fallback) {
-        if (s.getUri() == null) {
-            return fallback;
-        }
-        String q = s.getUri().getQuery();
-        if (q != null) {
-            for (String p : q.split("&")) {
-                String[] a = p.split("=", 2);
-                if (a.length == 2 && a[0].equals(key)) {
-                    return a[1];
-                }
-            }
-        }
-        return fallback;
-    }
-
-    public record BallView(
-            long seq,
-            int innings,
-            int overNumber,
-            int ballInOver,
-            int batsmanRuns,
-            int extras,
-            int totalRuns,
-            boolean wicket,
-            boolean legal,
-            String dismissal,
-            String commentary
-    ) {
-
-        static BallView of(BallDelivery b) {
-            return new BallView(
-                    b.getSeq(),
-                    b.getInnings(),
-                    b.getOverNumber(),
-                    b.getBallInOver(),
-                    b.getBatsmanRuns(),
-                    b.getExtras(),
-                    b.getTotalRuns(),
-                    b.isWicket(),
-                    b.isLegal(),
-                    b.getDismissal(),
-                    b.getCommentary()
+            long since = Long.parseLong(
+                    Optional.ofNullable(query.getFirst("since")).orElse("0")
             );
+
+            if (since < 0) {
+                raw.close(CloseStatus.BAD_DATA);
+                return;
+            }
+
+            WebSocketSession session =
+                    new ConcurrentWebSocketSessionDecorator(
+                            raw, 5000, 2 * 1024 * 1024
+                    );
+
+            session.getAttributes().put(LAST_SEQ, since);
+
+            // Replay missed deliveries before registering the connection.
+            for (BallDelivery ball :
+                    balls.findByMatchIdAndSeqGreaterThanOrderBySeqAsc(matchId, since)) {
+                send(session, ball.toMessage());
+            }
+
+            if (session.isOpen()) {
+                rooms.computeIfAbsent(matchId, key -> new ConcurrentHashMap<>())
+                        .put(raw.getId(), session);
+            }
+
+        } catch (NumberFormatException e) {
+            closeQuietly(raw, CloseStatus.BAD_DATA);
+        } catch (Exception e) {
+            removeSession(raw.getId());
+            closeQuietly(raw, CloseStatus.SERVER_ERROR);
+        }
+    }
+
+    public synchronized void broadcast(
+            String matchId,
+            Map<String, Object> message
+    ) {
+        Map<String, WebSocketSession> room = rooms.get(matchId);
+
+        if (room == null || room.isEmpty()) {
+            return;
+        }
+
+        for (Map.Entry<String, WebSocketSession> entry : room.entrySet()) {
+            WebSocketSession session = entry.getValue();
+
+            try {
+                if (!session.isOpen()) {
+                    room.remove(entry.getKey(), session);
+                    continue;
+                }
+
+                send(session, message);
+
+            } catch (Exception e) {
+                room.remove(entry.getKey(), session);
+                closeQuietly(session, CloseStatus.SERVER_ERROR);
+            }
+        }
+
+        if (room.isEmpty()) {
+            rooms.remove(matchId, room);
+        }
+    }
+
+    private void send(
+            WebSocketSession session,
+            Map<String, Object> message
+    ) throws Exception {
+
+        if ("ball".equals(message.get("type"))) {
+            Object value = message.get("seq");
+
+            if (!(value instanceof Number number)) {
+                return;
+            }
+
+            long seq = number.longValue();
+
+            Object previous = session.getAttributes().get(LAST_SEQ);
+            long lastSeq = previous instanceof Number n
+                    ? n.longValue()
+                    : 0L;
+
+            if (seq <= lastSeq) {
+                return;
+            }
+
+            session.sendMessage(
+                    new TextMessage(mapper.writeValueAsString(message))
+            );
+
+            session.getAttributes().put(LAST_SEQ, seq);
+            return;
+        }
+
+        session.sendMessage(
+                new TextMessage(mapper.writeValueAsString(message))
+        );
+    }
+
+    @Override
+    public void afterConnectionClosed(
+            WebSocketSession session,
+            CloseStatus status
+    ) {
+        removeSession(session.getId());
+    }
+
+    @Override
+    public void handleTransportError(
+            WebSocketSession session,
+            Throwable exception
+    ) {
+        removeSession(session.getId());
+        closeQuietly(session, CloseStatus.SERVER_ERROR);
+    }
+
+    private void removeSession(String sessionId) {
+        rooms.forEach((matchId, room) -> {
+            room.remove(sessionId);
+
+            if (room.isEmpty()) {
+                rooms.remove(matchId, room);
+            }
+        });
+    }
+
+    private void closeQuietly(
+            WebSocketSession session,
+            CloseStatus status
+    ) {
+        try {
+            if (session != null && session.isOpen()) {
+                session.close(status);
+            }
+        } catch (Exception ignored) {
+            // The peer may already have disconnected.
         }
     }
 }
