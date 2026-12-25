@@ -5,7 +5,7 @@ export function BallFeed({ balls, loading }) {
     return (
       <div className="state-box" role="status">
         <div className="spinner" aria-hidden="true" />
-        <p>Loading ball-by-ball feed…</p>
+        <p>Loading ball-by-ball feed...</p>
       </div>
     );
   }
@@ -20,12 +20,12 @@ export function BallFeed({ balls, loading }) {
   }
 
   const ordered = [...balls].reverse();
-  const recentStrip = [...balls].slice(-12);
+  const recentStrip = [...balls].slice(-10);
 
   return (
     <div className="panel-stack">
-      <div className="recent-strip" aria-label="Last 12 deliveries">
-        <span className="strip-label">Recent</span>
+      <div className="recent-strip" aria-label="Last 10 deliveries">
+        <span className="strip-label">Last 10</span>
         <div className="strip-pills">
           {recentStrip.map((b) => {
             const { label, variant } = ballBadge(b);
@@ -72,7 +72,7 @@ export function BallFeed({ balls, loading }) {
                   {scoreLabel && <span className="ball-score-snap">{scoreLabel}</span>}
                 </div>
                 <p className={`ball-commentary ${b.commentary ? '' : 'pending'}`}>
-                  {b.commentary || 'Generating AI commentary…'}
+                  {b.commentary || 'Generating AI commentary...'}
                 </p>
               </div>
             </li>

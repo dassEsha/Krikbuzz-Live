@@ -2,10 +2,18 @@ import { formatOvers, formatRunRate, formatTime } from '../utils/cricket';
 
 const STATUS_LABELS = {
   live: 'Live',
-  connecting: 'Connecting…',
-  reconnecting: 'Reconnecting…',
+  connecting: 'Connecting...',
+  reconnecting: 'Reconnecting...',
   offline: 'Offline',
 };
+
+function teamCode(name = '') {
+  return name
+    .replace(/[^A-Za-z ]/g, '')
+    .trim()
+    .slice(0, 3)
+    .toUpperCase() || 'TM';
+}
 
 export function Scoreboard({
   match,
@@ -36,29 +44,25 @@ export function Scoreboard({
   const batter = latestBall?.batter || cachedSnapshot?.batter || '';
   const bowler = latestBall?.bowler || cachedSnapshot?.bowler || '';
 
-  const battingTeam =
-    match?.teamA && match?.teamB
-      ? innings === 1
-        ? match.teamA
-        : match.teamB
-      : match?.battingTeam || '—';
+  const teamA = match?.teamA || 'India';
+  const teamB = match?.teamB || 'Australia';
+  const battingTeam = innings === 1 ? teamA : teamB;
 
-  const statusText = STATUS_LABELS[wsStatus] || 'Connecting…';
+  const statusText = STATUS_LABELS[wsStatus] || 'Connecting...';
   const showOfflineCache = wsStatus === 'offline' && !latestBall && cachedSnapshot;
 
   return (
     <section className="scoreboard" aria-label="Live scoreboard">
-      <div className="scoreboard-top">
-        <div className="match-meta">
-          <span className="innings-chip">
-            Game {game} · Innings {innings}
-          </span>
-          <span className="teams-line">
-            {match?.teamA || 'Team A'} <span className="vs">vs</span> {match?.teamB || 'Team B'}
+      <div className="sb-top">
+        <div className="sb-match-id">
+          <span className="sb-pill">G{game}</span>
+          <span className="sb-pill">Inn {innings}</span>
+          <span className="sb-teams">
+            {teamA} <span className="vs">vs</span> {teamB}
           </span>
         </div>
 
-        <div className="scoreboard-status-group">
+        <div className="sb-status-group">
           <span
             className={`conn-badge conn-${wsStatus}`}
             role="status"
@@ -72,69 +76,74 @@ export function Scoreboard({
           {typeof Notification !== 'undefined' && (
             <button
               type="button"
-              className={`btn btn-ghost btn-xs ${alertsEnabled ? 'alert-on' : ''}`}
+              className={`btn btn-soft btn-xs ${alertsEnabled ? 'alert-on' : ''}`}
               onClick={onToggleAlerts}
               aria-pressed={alertsEnabled}
               title="Toggle browser notification on wickets"
             >
-              {alertsEnabled ? 'Wicket Alerts On' : 'Wicket Alerts'}
+              {alertsEnabled ? 'Alerts On' : 'Alerts'}
             </button>
           )}
         </div>
       </div>
 
-      <div className="scoreboard-main" aria-live="polite">
-        <div className="score-block">
-          <span className="batting-team">{battingTeam}</span>
-          <div className="score-digits">
-            <span className="runs-wickets">
-              {runs}/{wickets}
-            </span>
-            <span className="overs-inline">({oversDisplay} ov)</span>
+      <div className="sb-main" aria-live="polite">
+        <div className="sb-score-wrap">
+          <div className="team-crest batting" aria-hidden="true">
+            {teamCode(battingTeam)}
+          </div>
+          <div className="sb-score-info">
+            <span className="batting-team">{battingTeam}</span>
+            <div className="score-digits">
+              <span className="runs-wickets">
+                {runs}/{wickets}
+              </span>
+              <span className="overs-inline">{oversDisplay} ov</span>
+            </div>
           </div>
         </div>
 
-        <div className="score-stats">
-          <div className="stat-item">
-            <span className="stat-label">CRR</span>
-            <span className="stat-value">{rrDisplay}</span>
+        <div className="sb-metrics">
+          <div className="metric-chip">
+            <span className="metric-label">CRR</span>
+            <span className="metric-value">{rrDisplay}</span>
           </div>
           {lastSeq > 0 && (
-            <div className="stat-item">
-              <span className="stat-label">Seq</span>
-              <span className="stat-value">#{lastSeq}</span>
+            <div className="metric-chip">
+              <span className="metric-label">Seq</span>
+              <span className="metric-value">#{lastSeq}</span>
             </div>
           )}
           {isAdmin && (
             <button
               type="button"
-              className="btn btn-accent btn-sm"
+              className="btn btn-coral btn-sm"
               onClick={onSimulate}
               disabled={simulating}
             >
-              {simulating ? 'Bowling…' : 'Bowl Next Ball'}
+              {simulating ? 'Bowling...' : 'Bowl Ball'}
             </button>
           )}
         </div>
       </div>
 
       {(batter || bowler || showOfflineCache) && (
-        <div className="scoreboard-footer">
+        <div className="sb-footer">
           <div className="matchup-info">
             {batter && (
               <span>
-                Batter: <strong>{batter}</strong>
+                Batting: <strong>{batter}</strong>
               </span>
             )}
             {bowler && (
               <span>
-                Bowler: <strong>{bowler}</strong>
+                Bowling: <strong>{bowler}</strong>
               </span>
             )}
           </div>
           {showOfflineCache && (
             <span className="cache-note">
-              Showing cached score ({formatTime(cachedSnapshot.updatedAt)})
+              Cached score ({formatTime(cachedSnapshot.updatedAt)})
             </span>
           )}
         </div>

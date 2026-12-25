@@ -4,8 +4,8 @@ import { useAuth } from '../context/auth';
 import { computeNextPredictionOver } from '../utils/cricket';
 
 const BUCKETS = [
-  { value: '0-5', label: '0â€“5 runs', hint: 'Quiet over' },
-  { value: '6-10', label: '6â€“10 runs', hint: 'Steady over' },
+  { value: '0-5', label: '0-5 runs', hint: 'Quiet over' },
+  { value: '6-10', label: '6-10 runs', hint: 'Steady over' },
   { value: '11+', label: '11+ runs', hint: 'Big over' },
 ];
 
@@ -49,14 +49,14 @@ export function PredictionsPanel({ matchId, match, balls, latestBall, onNavigate
     <section className="card" aria-label="Over predictions">
       <div className="card-header">
         <div>
-          <h2 className="card-title">Predict the Next Over</h2>
+          <h2 className="card-title">Predict Next Over</h2>
           <p className="card-sub">
-            10 pts exact bucket Â· 3 pts adjacent bucket Â· Locks on first ball
+            10 pts exact - 3 pts adjacent - Locks on first ball
           </p>
         </div>
         {!target.closed && (
           <span className="target-chip">
-            Inn {target.innings} Â· Over {target.over}
+            Inn {target.innings} / Over {target.over}
           </span>
         )}
       </div>
@@ -109,7 +109,7 @@ export function PredictionsPanel({ matchId, match, balls, latestBall, onNavigate
               className="btn btn-primary btn-block"
               disabled={submitting}
             >
-              {submitting ? 'Submittingâ€¦' : `Lock "${selected}" for Over ${target.over}`}
+              {submitting ? 'Submitting...' : `Lock "${selected}" for Over ${target.over}`}
             </button>
           )}
 

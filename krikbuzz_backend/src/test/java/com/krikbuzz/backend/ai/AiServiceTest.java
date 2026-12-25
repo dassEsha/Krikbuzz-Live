@@ -14,6 +14,15 @@ import org.springframework.beans.factory.ObjectProvider;
 
 class AiServiceTest {
 
+    private static final String SAMPLE_CONTEXT = """
+            India vs Australia. Current innings 1, batting India.
+            Innings 1 batting: India. Innings 2 batting: Australia.
+            Innings 1: 42 runs, 2 wickets, 5.0 overs, 3 extras.
+            Top scorer: A. Rao with 25 runs.
+            Batter A. Rao: 25 runs, 16 balls, 3 fours, 1 sixes, not out.
+            Bowler F. Boyd: 2 wickets, 20 runs conceded, 3.0 overs.
+            """;
+
     @SuppressWarnings("unchecked")
     private ObjectProvider<ChatClient.Builder> emptyProvider() {
         ObjectProvider<ChatClient.Builder> provider = mock(ObjectProvider.class);
@@ -45,18 +54,20 @@ class AiServiceTest {
     }
 
     @Test
-    void fallsBackGracefullyWhenModelReturnsNullOrBlank() {
+    void fallsBackGracefullyWithGroundedAnswersWhenModelReturnsNullOrBlank() {
         AiService nullAi = new AiService(providerReturning(null));
         AiService blankAi = new AiService(providerReturning("   "));
 
         assertTrue(nullAi.isAbusive("you idiot"));
         assertFalse(nullAi.isAbusive("great shot"));
         assertEquals("A new delivery has been recorded.", nullAi.commentary("over 1.1"));
-        assertEquals("I couldn't retrieve an answer right now.", nullAi.answer("Score 10/0", "score?"));
+        assertTrue(nullAi.answer(SAMPLE_CONTEXT, "How many extras have been bowled?").contains("3 extras"));
+        assertEquals("Top scorer: A. Rao with 25 runs.", nullAi.answer(SAMPLE_CONTEXT, "Who is the top scorer?"));
+        assertEquals("I can't answer that from the match data.", nullAi.answer(SAMPLE_CONTEXT, "What will the weather be tomorrow?"));
 
         assertTrue(blankAi.isAbusive("you idiot"));
         assertEquals("A new delivery has been recorded.", blankAi.commentary("over 1.1"));
-        assertEquals("I couldn't retrieve an answer right now.", blankAi.answer("Score 10/0", "score?"));
+        assertTrue(blankAi.answer(SAMPLE_CONTEXT, "How many wickets?").contains("2 wickets"));
     }
 
     @Test
@@ -66,7 +77,9 @@ class AiServiceTest {
         assertTrue(ai.isAbusive("What an idiot!"));
         assertFalse(ai.isAbusive("What a boundary!"));
         assertEquals("A new delivery has been recorded.", ai.commentary("runs 4"));
-        assertEquals("I couldn't retrieve an answer right now.", ai.answer("runs 4", "score?"));
+        assertTrue(ai.answer(SAMPLE_CONTEXT, "What is the score?").contains("42 runs"));
+        assertTrue(ai.answer(SAMPLE_CONTEXT, "How did Rao bat?").contains("A. Rao: 25 runs"));
+        assertEquals("I can't answer that from the match data.", ai.answer(SAMPLE_CONTEXT, "Who won the toss?"));
     }
 
     @Test

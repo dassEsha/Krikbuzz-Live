@@ -30,7 +30,7 @@ export function ChatPanel({ matchId, messages, loading, error: loadError, onNavi
       if (err.status === 422) {
         setSendError('Message blocked by AI chat moderation. Please keep chat respectful.');
       } else if (err.message.toLowerCase().includes('rate limit')) {
-        setSendError('Slow down â€” maximum 5 messages every 10 seconds.');
+        setSendError('Slow down - maximum 5 messages every 10 seconds.');
       } else {
         setSendError(err.message);
       }
@@ -43,7 +43,10 @@ export function ChatPanel({ matchId, messages, loading, error: loadError, onNavi
     return (
       <section className="card" aria-label="Fan chat">
         <div className="card-header">
-          <h2 className="card-title">Fan Chat</h2>
+          <div>
+            <h2 className="card-title">Fan Chat</h2>
+            <p className="card-sub">Realtime · AI-moderated</p>
+          </div>
         </div>
         <div className="auth-gate">
           <p>Log in to read the conversation and cheer live with other fans.</p>
@@ -64,7 +67,7 @@ export function ChatPanel({ matchId, messages, loading, error: loadError, onNavi
       <div className="card-header">
         <div>
           <h2 className="card-title">Fan Chat</h2>
-          <p className="card-sub">Realtime Â· AI-moderated Â· Max 5 msgs / 10s</p>
+          <p className="card-sub">Realtime - AI-moderated - Max 5 msgs / 10s</p>
         </div>
       </div>
 
@@ -72,7 +75,7 @@ export function ChatPanel({ matchId, messages, loading, error: loadError, onNavi
         {loading && messages.length === 0 ? (
           <div className="state-box compact">
             <div className="spinner" aria-hidden="true" />
-            <p>Loading messagesâ€¦</p>
+            <p>Loading messages...</p>
           </div>
         ) : loadError ? (
           <div className="inline-alert error" role="alert">
@@ -114,14 +117,14 @@ export function ChatPanel({ matchId, messages, loading, error: loadError, onNavi
           id="chat-input"
           type="text"
           className="input"
-          placeholder="React to the matchâ€¦"
+          placeholder="React to the match..."
           maxLength={500}
           value={text}
           onChange={(e) => setText(e.target.value)}
           disabled={sending}
         />
         <button type="submit" className="btn btn-primary" disabled={sending || !text.trim()}>
-          {sending ? 'â€¦' : 'Send'}
+          {sending ? '...' : 'Send'}
         </button>
       </form>
     </section>

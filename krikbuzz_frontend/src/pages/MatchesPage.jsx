@@ -4,7 +4,14 @@ import { useAuth } from '../context/auth';
 import { formatTime } from '../utils/cricket';
 
 const MATCH_TYPES = ['All', 'International', 'League', 'Domestic', 'Women'];
-const DEMO_FEATURES = ['Live Score', 'Commentary', 'Predictions', 'Fan Chat', 'Ask AI'];
+
+function teamCode(name = '') {
+  return name
+    .replace(/[^A-Za-z ]/g, '')
+    .trim()
+    .slice(0, 3)
+    .toUpperCase() || 'TM';
+}
 
 export function MatchesPage({ onNavigate }) {
   const { isAdmin } = useAuth();
@@ -48,7 +55,7 @@ export function MatchesPage({ onNavigate }) {
         });
       }
     } catch {
-      // Non-fatal: demo match still works even if real feed call fails
+      // Non-fatal: demo match still works independently
     } finally {
       setLiveLoading(false);
     }
@@ -119,249 +126,234 @@ export function MatchesPage({ onNavigate }) {
     );
   }, [liveFeed.matches, selectedType]);
 
-  const groupedBySeries = useMemo(() => {
-    const groups = new Map();
-    for (const m of filteredLiveMatches) {
-      const key = m.seriesName || m.matchType || 'Other Matches';
-      if (!groups.has(key)) {
-        groups.set(key, []);
-      }
-      groups.get(key).push(m);
-    }
-    return Array.from(groups.entries());
-  }, [filteredLiveMatches]);
-
   const tickerItems = liveFeed.matches.slice(0, 6);
 
   return (
-    <>
-      <div className="match-ticker" aria-label="Match ticker">
-        <div className="container ticker-inner">
-          <span className="ticker-label">MATCHES</span>
-          <div className="ticker-list">
-            {matches.slice(0, 1).map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                className="ticker-item"
-                onClick={() => onNavigate(`/match/${m.id}`)}
-              >
-                {m.teamA.slice(0, 3).toUpperCase()} vs {m.teamB.slice(0, 3).toUpperCase()} –{' '}
-                {m.runs}/{m.wickets} ({Number(m.overs).toFixed(1)})
-              </button>
-            ))}
-            {tickerItems.map((m) => (
-              <span key={m.matchId} className="ticker-item static">
-                {m.team1Short || m.team1} vs {m.team2Short || m.team2} –{' '}
-                {m.state === 'Complete' ? m.status : m.state || 'Live'}
-              </span>
-            ))}
-          </div>
+    <main className="container page">
+      {/* Compact modern floating ticker chips */}
+      {(matches.length > 0 || tickerItems.length > 0) && (
+        <div className="ticker-strip" aria-label="Quick match switcher">
+          {matches.slice(0, 1).map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              className="ticker-chip is-live"
+              onClick={() => onNavigate(`/match/${m.id}`)}
+            >
+              <span className="conn-dot" aria-hidden="true" />
+              <strong>{teamCode(m.teamA)} v {teamCode(m.teamB)}</strong>
+              <span>{m.runs}/{m.wickets} ({Number(m.overs).toFixed(1)})</span>
+            </button>
+          ))}
+          {tickerItems.map((m) => (
+            <div key={m.matchId} className="ticker-chip">
+              <strong>{m.team1Short || teamCode(m.team1)} v {m.team2Short || teamCode(m.team2)}</strong>
+              <span>{m.live ? 'Live' : m.state || 'Result'}</span>
+            </div>
+          ))}
         </div>
+      )}
+
+      {/* Hero broadcast header */}
+      <div className="studio-hero">
+        <div>
+          <span className="kicker">Real-Time Cricket Studio</span>
+          <h1>Live Match Centre</h1>
+          <p>Sub-second ball updates, reconnect replay, predictions, moderated chat, and verified AI stats.</p>
+        </div>
+        <button
+          type="button"
+          className="btn btn-soft btn-sm"
+          onClick={() => {
+            loadMatches();
+            loadLiveFeed();
+          }}
+        >
+          Refresh
+        </button>
       </div>
 
-      <main className="container page">
-        <div className="page-title-row">
-          <h1>Live Cricket Score</h1>
-          <div className="title-actions">
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              onClick={() => {
-                loadMatches();
-                loadLiveFeed();
-              }}
-            >
-              Refresh
+      {/* Featured interactive live match */}
+      <section aria-label="Featured live match" className="home-section">
+        {loading ? (
+          <div className="state-box" role="status">
+            <div className="spinner" aria-hidden="true" />
+            <p>Loading live matches...</p>
+          </div>
+        ) : error ? (
+          <div className="state-box error-box" role="alert">
+            <p className="state-title">Unable to load matches</p>
+            <p className="state-sub">{error}</p>
+            <button type="button" className="btn btn-primary btn-sm" onClick={loadMatches}>
+              Try again
             </button>
+          </div>
+        ) : matches.length === 0 ? (
+          <div className="state-box">
+            <p className="state-title">No live matches right now</p>
+            <p className="state-sub">Start the backend simulator to see the demo match live.</p>
+          </div>
+        ) : (
+          <div className="hero-match-grid">
+            {matches.map((m) => (
+              <article key={m.id} className="hero-match-card">
+                <div className="hm-top">
+                  <span className="live-pill">
+                    <span className="conn-dot" aria-hidden="true" />
+                    {m.status || 'LIVE'}
+                  </span>
+                  <span className="hm-meta">Always-live simulator - Innings {m.innings}</span>
+                </div>
+
+                <div className="hm-body">
+                  <div className="hm-teams">
+                    <div className="hm-team-block">
+                      <span className="team-crest crest-a" aria-hidden="true">{teamCode(m.teamA)}</span>
+                      <span className="hm-team-name">{m.teamA}</span>
+                    </div>
+                    <span className="hm-vs">VS</span>
+                    <div className="hm-team-block">
+                      <span className="team-crest crest-b" aria-hidden="true">{teamCode(m.teamB)}</span>
+                      <span className="hm-team-name">{m.teamB}</span>
+                    </div>
+                  </div>
+
+                  <div className="hm-scoreboard">
+                    <div className="hm-score-line">
+                      <span className="hm-batting">{m.battingTeam}</span>
+                      <strong className="hm-runs">
+                        {m.runs}/{m.wickets}
+                      </strong>
+                      <span className="hm-overs">{Number(m.overs).toFixed(1)} ov</span>
+                    </div>
+                    <span className="rr-badge">RR {Number(m.runRate).toFixed(2)}</span>
+                  </div>
+                </div>
+
+                <div className="hm-actions">
+                  <button
+                    type="button"
+                    className="btn btn-primary hm-cta"
+                    onClick={() => onNavigate(`/match/${m.id}`)}
+                  >
+                    Open Match Centre
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-soft hm-sec"
+                    onClick={() => onNavigate(`/match/${m.id}`)}
+                  >
+                    Predict &amp; Chat
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Real-world RapidAPI scores */}
+      <section aria-label="World cricket scores" className="home-section">
+        <div className="section-bar">
+          <h2>Around the World</h2>
+          <div className="real-sync-meta">
+            {liveFeed.lastUpdated && (
+              <span className="updated-label">Updated {formatTime(liveFeed.lastUpdated)}</span>
+            )}
+            {isAdmin && liveFeed.configured && (
+              <button
+                type="button"
+                className="btn btn-soft btn-xs"
+                onClick={handleAdminSync}
+                disabled={refreshingLive}
+              >
+                {refreshingLive ? 'Syncing...' : 'Sync Now'}
+              </button>
+            )}
           </div>
         </div>
 
-        {/* Always-live interactive simulator match centre */}
-        <section aria-label="Interactive match centre" className="home-section">
-          <div className="section-head">
-            <h2>Interactive Live Match Centre</h2>
-            <span className="section-meta">Always-live simulator</span>
+        <div className="filter-pills" role="tablist" aria-label="Filter matches by type">
+          {MATCH_TYPES.map((type) => (
+            <button
+              key={type}
+              type="button"
+              role="tab"
+              aria-selected={selectedType === type}
+              className={`filter-pill ${selectedType === type ? 'active' : ''}`}
+              onClick={() => setSelectedType(type)}
+            >
+              {type}
+            </button>
+          ))}
+        </div>
+
+        {liveLoading ? (
+          <div className="state-box" role="status">
+            <div className="spinner" aria-hidden="true" />
+            <p>Checking live scores...</p>
           </div>
+        ) : !liveFeed.configured ? (
+          <div className="card setup-hint">
+            <p className="setup-title">Real-world scores ready to connect</p>
+            <p className="state-sub">
+              Set <code>RAPIDAPI_KEY</code> in your IntelliJ Run Configuration to display live
+              international, league, and domestic fixtures here.
+            </p>
+          </div>
+        ) : liveFeed.error && filteredLiveMatches.length === 0 ? (
+          <div className="inline-alert error" role="alert">
+            {liveFeed.error}
+          </div>
+        ) : filteredLiveMatches.length === 0 ? (
+          <div className="state-box">
+            <p className="state-title">
+              No {selectedType === 'All' ? '' : selectedType} matches right now
+            </p>
+            <p className="state-sub">Try another category or check back shortly.</p>
+          </div>
+        ) : (
+          <div className="world-grid">
+            {filteredLiveMatches.map((m) => (
+              <article key={m.matchId} className="world-card">
+                <div className="wc-top">
+                  <span className="wc-series">{m.seriesName || m.matchType}</span>
+                  <span className={`rm-badge ${m.live ? 'live' : 'done'}`}>
+                    {m.live ? 'LIVE' : m.state || 'RESULT'}
+                  </span>
+                </div>
 
-          {loading ? (
-            <div className="state-box attached" role="status">
-              <div className="spinner" aria-hidden="true" />
-              <p>Loading live matches…</p>
-            </div>
-          ) : error ? (
-            <div className="state-box attached error-box" role="alert">
-              <p className="state-title">Unable to load matches</p>
-              <p className="state-sub">{error}</p>
-              <button type="button" className="btn btn-primary btn-sm" onClick={loadMatches}>
-                Try again
-              </button>
-            </div>
-          ) : matches.length === 0 ? (
-            <div className="state-box attached">
-              <p className="state-title">No live matches right now</p>
-              <p className="state-sub">Start the backend simulator to see the demo match live.</p>
-            </div>
-          ) : (
-            <div className="match-grid">
-              {matches.map((m) => (
-                <article key={m.id} className="match-card">
-                  <div className="match-card-top">
-                    <span className="live-chip">
-                      <span className="conn-dot" aria-hidden="true" />
-                      {m.status || 'LIVE'}
-                    </span>
-                    <span className="match-id-label">Innings {m.innings}</span>
-                  </div>
+                <p className="wc-venue">
+                  {[m.matchDesc, m.city || m.venue].filter(Boolean).join(' - ')}
+                </p>
 
-                  <h3 className="match-card-title">
-                    {m.teamA} <span className="vs">vs</span> {m.teamB}
-                  </h3>
-
-                  <div className="match-card-score">
-                    <div className="mc-score-left">
-                      <span className="mc-team">{m.battingTeam}</span>
-                      <strong className="mc-runs">
-                        {m.runs}/{m.wickets}
-                      </strong>
-                      <span className="mc-overs">({Number(m.overs).toFixed(1)} ov)</span>
-                    </div>
-                    <span className="mc-rr">RR {Number(m.runRate).toFixed(2)}</span>
-                  </div>
-
-                  <div className="mc-feature-pills" aria-label="Included features">
-                    {DEMO_FEATURES.map((feat) => (
-                      <span key={feat} className="mc-feature-pill">
-                        {feat}
+                <div className="wc-scores">
+                  <div className="wc-team-row">
+                    <span className="wc-team-label">
+                      <span className="team-crest mini" aria-hidden="true">
+                        {m.team1Short || teamCode(m.team1)}
                       </span>
-                    ))}
+                      <span className="wc-team-name">{m.team1}</span>
+                    </span>
+                    <strong className="wc-score">{m.team1Score || '-'}</strong>
                   </div>
-
-                  <div className="mc-footer">
-                    <button
-                      type="button"
-                      className="btn btn-primary mc-open-btn"
-                      onClick={() => onNavigate(`/match/${m.id}`)}
-                    >
-                      Open Live Match Centre →
-                    </button>
+                  <div className="wc-team-row">
+                    <span className="wc-team-label">
+                      <span className="team-crest mini" aria-hidden="true">
+                        {m.team2Short || teamCode(m.team2)}
+                      </span>
+                      <span className="wc-team-name">{m.team2}</span>
+                    </span>
+                    <strong className="wc-score">{m.team2Score || '-'}</strong>
                   </div>
-                </article>
-              ))}
-            </div>
-          )}
-        </section>
+                </div>
 
-        {/* Real-world RapidAPI Cricbuzz live & recent scores */}
-        <section aria-label="Real-world cricket scores" className="home-section">
-          <div className="real-scores-toolbar">
-            <div className="filter-pills" role="tablist" aria-label="Filter matches by type">
-              {MATCH_TYPES.map((type) => (
-                <button
-                  key={type}
-                  type="button"
-                  role="tab"
-                  aria-selected={selectedType === type}
-                  className={`filter-pill ${selectedType === type ? 'active' : ''}`}
-                  onClick={() => setSelectedType(type)}
-                >
-                  {type}
-                </button>
-              ))}
-            </div>
-
-            <div className="real-sync-meta">
-              {liveFeed.lastUpdated && (
-                <span className="updated-label">
-                  Updated {formatTime(liveFeed.lastUpdated)}
-                </span>
-              )}
-              {isAdmin && liveFeed.configured && (
-                <button
-                  type="button"
-                  className="btn btn-primary btn-xs"
-                  onClick={handleAdminSync}
-                  disabled={refreshingLive}
-                >
-                  {refreshingLive ? 'Syncing…' : 'Sync Live Scores'}
-                </button>
-              )}
-            </div>
+                {m.status && <p className="wc-status">{m.status}</p>}
+              </article>
+            ))}
           </div>
-
-          {liveLoading ? (
-            <div className="state-box" role="status">
-              <div className="spinner" aria-hidden="true" />
-              <p>Checking real-world live scores…</p>
-            </div>
-          ) : !liveFeed.configured ? (
-            <div className="card setup-hint">
-              <p className="setup-title">Real-world live scores are optional and ready to enable</p>
-              <p className="state-sub">
-                Start your backend with <code>RAPIDAPI_KEY</code> set in your environment (or
-                IntelliJ Run Configuration) to load live Cricbuzz matches here. Your always-live
-                demo match above works independently.
-              </p>
-            </div>
-          ) : liveFeed.error && filteredLiveMatches.length === 0 ? (
-            <div className="inline-alert error" role="alert">
-              {liveFeed.error}
-            </div>
-          ) : groupedBySeries.length === 0 ? (
-            <div className="state-box">
-              <p className="state-title">
-                No {selectedType === 'All' ? '' : selectedType} matches found
-              </p>
-              <p className="state-sub">Check back later or try another category filter.</p>
-            </div>
-          ) : (
-            <div className="series-stack">
-              {liveFeed.error && (
-                <div className="inline-alert error" role="alert">
-                  {liveFeed.error}
-                </div>
-              )}
-
-              {groupedBySeries.map(([seriesName, seriesItems]) => (
-                <div key={seriesName} className="series-card">
-                  <div className="series-banner">
-                    <span className="series-title">{seriesName}</span>
-                    <span className="series-count">{seriesItems.length}</span>
-                  </div>
-
-                  {seriesItems.map((m) => (
-                    <article key={m.matchId} className="real-match-row">
-                      <div className="rm-meta">
-                        <span className="rm-venue">
-                          {[m.matchDesc, [m.venue, m.city].filter(Boolean).join(', ')]
-                            .filter(Boolean)
-                            .join(' • ')}
-                        </span>
-                        <span className={`rm-badge ${m.live ? 'live' : 'done'}`}>
-                          {m.live ? 'LIVE' : m.state || 'RESULT'}
-                        </span>
-                      </div>
-
-                      <div className="rm-teams">
-                        <div className="rm-team-line">
-                          <span className="rm-team-name">{m.team1}</span>
-                          <strong className="rm-team-score">{m.team1Score || '—'}</strong>
-                        </div>
-                        <div className="rm-team-line">
-                          <span className="rm-team-name">{m.team2}</span>
-                          <strong className="rm-team-score">{m.team2Score || '—'}</strong>
-                        </div>
-                      </div>
-
-                      {m.status && <p className="rm-status">{m.status}</p>}
-                    </article>
-                  ))}
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-      </main>
-    </>
+        )}
+      </section>
+    </main>
   );
 }

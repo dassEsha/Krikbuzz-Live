@@ -6,6 +6,7 @@ const QUICK_QUESTIONS = [
   'Who is the top scorer?',
   'How many wickets have fallen?',
   'How many extras have been bowled?',
+  'What is the current score?',
   'What will the weather be tomorrow?',
 ];
 
@@ -64,10 +65,13 @@ export function AskPanel({ matchId, onNavigate }) {
     return (
       <section className="card" aria-label="Ask the match">
         <div className="card-header">
-          <h2 className="card-title">Ask the Match</h2>
+          <div>
+            <h2 className="card-title">Ask the Match</h2>
+            <p className="card-sub">Grounded AI Q&A powered strictly by live match stats</p>
+          </div>
         </div>
         <div className="auth-gate">
-          <p>Log in to ask grounded AI questions answered strictly from live match data.</p>
+          <p>Log in to ask questions about top scorers, extras, wickets, and player stats.</p>
           <button
             type="button"
             className="btn btn-primary btn-sm"
@@ -85,7 +89,7 @@ export function AskPanel({ matchId, onNavigate }) {
       <div className="card-header">
         <div>
           <h2 className="card-title">Ask the Match</h2>
-          <p className="card-sub">Grounded answers only â€” numbers are verified against live data</p>
+          <p className="card-sub">Grounded answers only - every number is verified against match data</p>
         </div>
       </div>
 
@@ -117,27 +121,29 @@ export function AskPanel({ matchId, onNavigate }) {
           id="ask-input"
           type="text"
           className="input"
-          placeholder="Ask about top scorer, wickets, oversâ€¦"
+          placeholder="Ask about top scorer, wickets, extras..."
           maxLength={300}
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
           disabled={loading}
         />
-        {SpeechRecognition && (
-          <button
-            type="button"
-            className={`btn btn-ghost ${listening ? 'mic-active' : ''}`}
-            onClick={handleVoice}
-            disabled={loading}
-            title="Ask with voice"
-            aria-label="Ask with voice"
-          >
-            {listening ? 'Listeningâ€¦' : 'Voice'}
+        <div className="form-btn-row">
+          {SpeechRecognition && (
+            <button
+              type="button"
+              className={`btn btn-soft ${listening ? 'mic-active' : ''}`}
+              onClick={handleVoice}
+              disabled={loading}
+              title="Ask with voice"
+              aria-label="Ask with voice"
+            >
+              {listening ? 'Listening...' : 'Voice'}
+            </button>
+          )}
+          <button type="submit" className="btn btn-primary" disabled={loading || !question.trim()}>
+            {loading ? 'Thinking...' : 'Ask'}
           </button>
-        )}
-        <button type="submit" className="btn btn-primary" disabled={loading || !question.trim()}>
-          {loading ? 'Thinkingâ€¦' : 'Ask'}
-        </button>
+        </div>
       </form>
 
       {error && (
@@ -148,7 +154,7 @@ export function AskPanel({ matchId, onNavigate }) {
 
       {history.length === 0 ? (
         <div className="state-box compact">
-          <p className="state-sub">Pick a suggestion above or type your own question.</p>
+          <p className="state-sub">Tap a suggestion above or type your own question.</p>
         </div>
       ) : (
         <ul className="qa-list" aria-live="polite">

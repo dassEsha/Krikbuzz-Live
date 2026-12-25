@@ -15,7 +15,7 @@ export function Leaderboard({ rows, loading, error }) {
       {loading && rows.length === 0 ? (
         <div className="state-box compact" role="status">
           <div className="spinner" aria-hidden="true" />
-          <p>Loading standingsâ€¦</p>
+          <p>Loading standings...</p>
         </div>
       ) : error ? (
         <div className="inline-alert error" role="alert">

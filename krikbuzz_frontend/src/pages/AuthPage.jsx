@@ -32,7 +32,8 @@ export function AuthPage({ mode, onNavigate }) {
     <main className="container page auth-page">
       <section className="card auth-card">
         <div className="auth-head">
-          <h1>{isSignup ? 'Join Krikbuzz Live' : 'Welcome back'}</h1>
+          <span className="kicker">Krikbuzz Account</span>
+          <h1>{isSignup ? 'Join the live stadium' : 'Welcome back'}</h1>
           <p>
             {isSignup
               ? 'Create a fan account to predict overs, chat live, and ask AI about the match.'
@@ -96,8 +97,8 @@ export function AuthPage({ mode, onNavigate }) {
           <button type="submit" className="btn btn-primary btn-block" disabled={submitting}>
             {submitting
               ? isSignup
-                ? 'Creating accountâ€¦'
-                : 'Signing inâ€¦'
+                ? 'Creating account...'
+                : 'Signing in...'
               : isSignup
                 ? 'Create account'
                 : 'Log in'}

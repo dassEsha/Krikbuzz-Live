@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Footer } from './components/Footer';
 import { Header } from './components/Header';
 import { AuthProvider } from './context/AuthContext';
+import { ThemeProvider } from './context/ThemeContext';
 import { AuthPage } from './pages/AuthPage';
 import { MatchesPage } from './pages/MatchesPage';
 import { MatchPage } from './pages/MatchPage';
@@ -40,14 +42,17 @@ function AppRoutes() {
     <div className="app-shell">
       <Header onNavigate={navigate} currentPath={path} />
       {page}
+      <Footer onNavigate={navigate} currentPath={path} />
     </div>
   );
 }
 
 export default function App() {
   return (
-    <AuthProvider>
-      <AppRoutes />
-    </AuthProvider>
+    <ThemeProvider>
+      <AuthProvider>
+        <AppRoutes />
+      </AuthProvider>
+    </ThemeProvider>
   );
 }
